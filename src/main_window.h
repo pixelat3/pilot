@@ -29,7 +29,7 @@ public:
 
 private:
     static constexpr float kLogicalW = 456.0f;
-    static constexpr float kLogicalH = 560.0f;
+    static constexpr float kLogicalH = 582.0f;
 
     static constexpr int      kHotkeyClickerId = 1;
     static constexpr int      kHotkeyPresserId = 2;
@@ -142,6 +142,7 @@ private:
         D2D1_RECT_F cardHoldDur{};
         D2D1_RECT_F holdInfoIcon{};
         D2D1_RECT_F holdToggle{};
+        D2D1_RECT_F holdKeyLabel{};
         D2D1_RECT_F holdDurBoxes[4]{};
         D2D1_RECT_F holdDurLabels[4]{};
 
