@@ -29,7 +29,7 @@ public:
 
 private:
     static constexpr float kLogicalW = 456.0f;
-    static constexpr float kLogicalH = 482.0f;
+    static constexpr float kLogicalH = 544.0f;
 
     static constexpr int      kHotkeyClickerId = 1;
     static constexpr int      kHotkeyPresserId = 2;
@@ -76,6 +76,8 @@ private:
         ClickAmountBox,
         ClickAmountPlus,
         ToggleInfiniteClick,
+        ToggleLockLocation,
+        PickLocationBtn,
         ActionClickerBtn,
 
         // Key Presser tab
@@ -89,6 +91,7 @@ private:
         HoldSecs,
         HoldMs,
         HoldInfoIcon,
+        ToggleHoldEnabled,
         PressAmountMinus,
         PressAmountBox,
         PressAmountPlus,
@@ -119,6 +122,12 @@ private:
         D2D1_RECT_F clickInfLabel{};
         D2D1_RECT_F clickInfToggle{};
 
+        D2D1_RECT_F cardLock{};
+        D2D1_RECT_F lockLabel{};
+        D2D1_RECT_F lockToggle{};
+        D2D1_RECT_F lockCoords{};
+        D2D1_RECT_F pickLocationBtn{};
+
         D2D1_RECT_F cardClickStatus{};
 
         // Key Presser tab
@@ -132,6 +141,7 @@ private:
 
         D2D1_RECT_F cardHoldDur{};
         D2D1_RECT_F holdInfoIcon{};
+        D2D1_RECT_F holdToggle{};
         D2D1_RECT_F holdDurBoxes[4]{};
         D2D1_RECT_F holdDurLabels[4]{};
 
@@ -142,6 +152,7 @@ private:
         D2D1_RECT_F pressAmtPlus{};
         D2D1_RECT_F pressInfLabel{};
         D2D1_RECT_F pressInfToggle{};
+        D2D1_RECT_F cardPressStatus{};
 
         // Shared Action Button + Footer
         D2D1_RECT_F actionBtn{};
@@ -194,6 +205,13 @@ private:
     void step_animations();
     void handle_target_key_capture(WPARAM vk);
 
+    void begin_pick_location();
+    void finish_pick_location(bool captured);
+    void cancel_pick_location();
+    void unhook_pick_hooks();
+    static LRESULT CALLBACK pick_mouse_hook(int code, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK pick_keyboard_hook(int code, WPARAM wParam, LPARAM lParam);
+
     ID2D1Factory*                  d2d_factory_    = nullptr;
     IDWriteFactory*                dwrite_factory_ = nullptr;
     ID2D1HwndRenderTarget*         rt_             = nullptr;
@@ -234,8 +252,18 @@ private:
     bool                           caret_visible_  = false;
     bool                           capturing_target_key_ = false;
     bool                           hotkeys_suspended_    = false;
+    bool                           picking_location_     = false;
+    bool                           swallow_left_up_      = false;
+    bool                           swallow_right_up_     = false;
+    bool                           swallow_esc_up_       = false;
+    int                            picked_x_             = 0;
+    int                            picked_y_             = 0;
+    HHOOK                          pick_mouse_hook_      = nullptr;
+    HHOOK                          pick_keyboard_hook_   = nullptr;
 
     float                          anim_inf_click_ = 0.0f;
+    float                          anim_lock_      = 0.0f;
+    float                          anim_hold_enabled_ = 0.0f;
     float                          anim_inf_press_ = 0.0f;
     float                          hold_tip_alpha_ = 0.0f;
     bool                           anim_timer_on_  = false;

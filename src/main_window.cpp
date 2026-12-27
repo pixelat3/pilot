@@ -65,10 +65,13 @@ MainWindow::MainWindow(ID2D1Factory* d2d_factory, IDWriteFactory* dwrite_factory
     sanitize_settings(settings_);
     anim_inf_click_ = settings_.infinite_clicking ? 1.0f : 0.0f;
     anim_inf_press_ = settings_.infinite_pressing ? 1.0f : 0.0f;
+    anim_hold_enabled_ = settings_.key_hold_enabled ? 1.0f : 0.0f;
+    anim_lock_ = settings_.clicker_lock_location ? 1.0f : 0.0f;
     create_text_formats();
 }
 
 MainWindow::~MainWindow() {
+    unhook_pick_hooks();
     clicker_.stop();
     presser_.stop();
     if (settings_wnd_) settings_wnd_->close();
@@ -249,27 +252,37 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     L.clickInfLabel  = D2D1::RectF(innerL, row3Y, innerR - togW - 10.0f, row3Y + 26.0f);
     L.clickInfToggle = D2D1::RectF(innerR - togW, row3Y + 2.0f, innerR, row3Y + 2.0f + togH);
 
-    y = L.cardClickOpts.bottom + 12.0f; // 354
-    L.cardClickStatus = D2D1::RectF(cardL, y, cardR, y + 42.0f); // 354..396
+    y = L.cardClickOpts.bottom + 10.0f; // 352
+    L.cardLock = D2D1::RectF(cardL, y, cardR, y + 52.0f); // 352..404
+    const float lockRow = y + 12.0f;
+    const float pickW = 122.0f;
+    L.pickLocationBtn = D2D1::RectF(innerR - pickW, lockRow, innerR, lockRow + 28.0f);
+    L.lockCoords = D2D1::RectF(L.pickLocationBtn.left - 98.0f, lockRow, L.pickLocationBtn.left - 8.0f, lockRow + 28.0f);
+    L.lockToggle = D2D1::RectF(L.lockCoords.left - 8.0f - togW, lockRow + 3.0f, L.lockCoords.left - 8.0f, lockRow + 3.0f + togH);
+    L.lockLabel = D2D1::RectF(innerL, lockRow, L.lockToggle.left - 8.0f, lockRow + 28.0f);
+
+    y = L.cardLock.bottom + 10.0f; // 414
+    L.cardClickStatus = D2D1::RectF(cardL, y, cardR, y + 42.0f); // 414..456
 
     // --- Tab 2: Key Presser ---
     y = tabY + tabH + 10.0f; // 88
-    L.cardTargetKey = D2D1::RectF(cardL, y, cardR, y + 48.0f); // 88..136
+    L.cardTargetKey = D2D1::RectF(cardL, y, cardR, y + 52.0f); // 88..140
     const float keyBtnW = 136.0f;
-    L.targetKeyLabel = D2D1::RectF(innerL, y + 10.0f, innerR - keyBtnW - 8.0f, y + 38.0f);
-    L.targetKeyBtn   = D2D1::RectF(innerR - keyBtnW, y + 10.0f, innerR, y + 38.0f);
+    L.targetKeyLabel = D2D1::RectF(innerL, y + 12.0f, innerR - keyBtnW - 8.0f, y + 40.0f);
+    L.targetKeyBtn   = D2D1::RectF(innerR - keyBtnW, y + 12.0f, innerR, y + 40.0f);
 
-    y = L.cardTargetKey.bottom + 10.0f; // 146
-    L.cardPressEvery = D2D1::RectF(cardL, y, cardR, y + 72.0f); // 146..218
-    layout_dur4(y + 36.0f, y + 20.0f, L.pressDurLabels, L.pressDurBoxes);
+    y = L.cardTargetKey.bottom + 10.0f; // 150
+    L.cardPressEvery = D2D1::RectF(cardL, y, cardR, y + 76.0f); // 150..226
+    layout_dur4(y + 38.0f, y + 22.0f, L.pressDurLabels, L.pressDurBoxes);
 
-    y = L.cardPressEvery.bottom + 10.0f; // 228
-    L.cardHoldDur = D2D1::RectF(cardL, y, cardR, y + 72.0f); // 228..300
-    L.holdInfoIcon = D2D1::RectF(cardL + 114.0f, y + 6.0f, cardL + 128.0f, y + 20.0f);
-    layout_dur4(y + 36.0f, y + 20.0f, L.holdDurLabels, L.holdDurBoxes);
+    y = L.cardPressEvery.bottom + 10.0f; // 236
+    L.cardHoldDur = D2D1::RectF(cardL, y, cardR, y + 80.0f); // 236..316
+    L.holdInfoIcon = D2D1::RectF(cardL + 114.0f, y + 5.0f, cardL + 128.0f, y + 19.0f);
+    L.holdToggle = D2D1::RectF(innerR - 42.0f, y + 2.0f, innerR, y + 24.0f);
+    layout_dur4(y + 44.0f, y + 28.0f, L.holdDurLabels, L.holdDurBoxes);
 
-    y = L.cardHoldDur.bottom + 10.0f; // 310
-    L.cardPressOpts = D2D1::RectF(cardL, y, cardR, y + 86.0f); // 310..396
+    y = L.cardHoldDur.bottom + 10.0f; // 326
+    L.cardPressOpts = D2D1::RectF(cardL, y, cardR, y + 86.0f); // 326..412
     const float pRow1 = y + 22.0f;
     L.pressAmtPlus  = D2D1::RectF(innerR - stepW, pRow1, innerR, pRow1 + 26.0f);
     L.pressAmtBox   = D2D1::RectF(L.pressAmtPlus.left - 4.0f - amtBoxW, pRow1, L.pressAmtPlus.left - 4.0f, pRow1 + 26.0f);
@@ -277,11 +290,14 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     L.pressAmtLabel = D2D1::RectF(innerL, pRow1, L.pressAmtMinus.left - 8.0f, pRow1 + 26.0f);
 
     const float pRow2 = pRow1 + 26.0f + 8.0f;
+
+    y = L.cardPressOpts.bottom + 8.0f; // 420
+    L.cardPressStatus = D2D1::RectF(cardL, y, cardR, y + 36.0f); // 420..456
     L.pressInfLabel  = D2D1::RectF(innerL, pRow2, innerR - togW - 10.0f, pRow2 + 24.0f);
     L.pressInfToggle = D2D1::RectF(innerR - togW, pRow2 + 1.0f, innerR, pRow2 + 1.0f + togH);
 
-    // Shared Action Button (y = 406..444)
-    L.actionBtn = D2D1::RectF(cardL, 406.0f, cardR, 444.0f);
+    // Shared Action Button (y = 466..504)
+    L.actionBtn = D2D1::RectF(cardL, 466.0f, cardR, 504.0f);
 
     return L;
 }
@@ -305,6 +321,8 @@ MainWindow::HitId MainWindow::hit_test(float x, float y) const noexcept {
             if (pt_in_rect(L.clickAmtPlus, x, y))  return HitId::ClickAmountPlus;
         }
         if (pt_in_rect(L.clickInfToggle, x, y))   return HitId::ToggleInfiniteClick;
+        if (pt_in_rect(L.lockToggle, x, y))       return HitId::ToggleLockLocation;
+        if (pt_in_rect(L.pickLocationBtn, x, y))  return HitId::PickLocationBtn;
         if (pt_in_rect(L.actionBtn, x, y))        return HitId::ActionClickerBtn;
     } else {
         if (pt_in_rect(L.targetKeyBtn, x, y))     return HitId::TargetKeyBtn;
@@ -315,10 +333,13 @@ MainWindow::HitId MainWindow::hit_test(float x, float y) const noexcept {
         D2D1_RECT_F infoHit = L.holdInfoIcon;
         infoHit.left -= 3.0f; infoHit.top -= 3.0f; infoHit.right += 3.0f; infoHit.bottom += 3.0f;
         if (pt_in_rect(infoHit, x, y))            return HitId::HoldInfoIcon;
+        if (pt_in_rect(L.holdToggle, x, y))       return HitId::ToggleHoldEnabled;
+        if (settings_.key_hold_enabled) {
         if (pt_in_rect(L.holdDurBoxes[0], x, y))  return HitId::HoldHours;
         if (pt_in_rect(L.holdDurBoxes[1], x, y))  return HitId::HoldMins;
         if (pt_in_rect(L.holdDurBoxes[2], x, y))  return HitId::HoldSecs;
         if (pt_in_rect(L.holdDurBoxes[3], x, y))  return HitId::HoldMs;
+        }
         if (!settings_.infinite_pressing) {
             if (pt_in_rect(L.pressAmtMinus, x, y)) return HitId::PressAmountMinus;
             if (pt_in_rect(L.pressAmtBox, x, y))   return HitId::PressAmountBox;
@@ -461,16 +482,29 @@ void MainWindow::cycle_focus(bool backwards) {
     static constexpr FieldId kClickerOrder[] = {
         FieldId::ClickHours, FieldId::ClickMins, FieldId::ClickSecs, FieldId::ClickMs, FieldId::ClickAmount
     };
-    static constexpr FieldId kPresserOrder[] = {
+    FieldId presserOrder[9] = {
         FieldId::PressHours, FieldId::PressMins, FieldId::PressSecs, FieldId::PressMs,
         FieldId::HoldHours,  FieldId::HoldMins,  FieldId::HoldSecs,  FieldId::HoldMs,
         FieldId::PressAmount
     };
+    size_t presserCount = 0;
+    auto add_presser = [&](FieldId f) { presserOrder[presserCount++] = f; };
+    add_presser(FieldId::PressHours);
+    add_presser(FieldId::PressMins);
+    add_presser(FieldId::PressSecs);
+    add_presser(FieldId::PressMs);
+    if (settings_.key_hold_enabled) {
+        add_presser(FieldId::HoldHours);
+        add_presser(FieldId::HoldMins);
+        add_presser(FieldId::HoldSecs);
+        add_presser(FieldId::HoldMs);
+    }
+    if (!settings_.infinite_pressing) add_presser(FieldId::PressAmount);
 
-    const FieldId* list = (active_tab_ == Tab::AutoClicker) ? kClickerOrder : kPresserOrder;
+    const FieldId* list = (active_tab_ == Tab::AutoClicker) ? kClickerOrder : presserOrder;
     size_t count = (active_tab_ == Tab::AutoClicker)
         ? (settings_.infinite_clicking ? 4 : 5)
-        : (settings_.infinite_pressing ? 8 : 9);
+        : presserCount;
 
     size_t idx = count;
     for (size_t i = 0; i < count; ++i) {
@@ -770,7 +804,29 @@ void MainWindow::render() {
         rt_->DrawTextW(L"Infinite Clicking", 17, fmt_label_, L.clickInfLabel, brush_);
         draw_toggle(L.clickInfToggle, anim_inf_click_, hover_id_ == HitId::ToggleInfiniteClick, th);
 
-        // 3. Compact Status Summary Strip
+        // 3. Lock Click Location
+        draw_card(L.cardLock, nullptr, th);
+        brush_->SetColor(th.textPrimary);
+        rt_->DrawTextW(L"Lock Click Location", 19, fmt_label_, L.lockLabel, brush_);
+        draw_toggle(L.lockToggle, anim_lock_, hover_id_ == HitId::ToggleLockLocation, th);
+
+        std::wstring coordTxt;
+        if (picking_location_) {
+            coordTxt = L"Esc to cancel";
+        } else if (settings_.clicker_lock_has_point) {
+            coordTxt = std::to_wstring(settings_.clicker_lock_x) + L", " + std::to_wstring(settings_.clicker_lock_y);
+        } else {
+            coordTxt = L"Not set";
+        }
+        brush_->SetColor(picking_location_ ? th.accent : th.textSecondary);
+        rt_->DrawTextW(coordTxt.c_str(), static_cast<UINT32>(coordTxt.size()), fmt_btn_, L.lockCoords, brush_);
+
+        const std::wstring pickTxt = picking_location_ ? L"Click anywhere..." : L"Pick Location";
+        draw_outline_button(L.pickLocationBtn, pickTxt,
+                            hover_id_ == HitId::PickLocationBtn, press_id_ == HitId::PickLocationBtn,
+                            picking_location_, false, th);
+
+        // 4. Compact Status Summary Strip
         draw_card(L.cardClickStatus, nullptr, th);
         const float dotCy = (L.cardClickStatus.top + L.cardClickStatus.bottom) * 0.5f;
         brush_->SetColor(clicker_on ? th.activeGreen : th.textMuted);
@@ -782,8 +838,16 @@ void MainWindow::render() {
         const std::wstring countTxt = settings_.infinite_clicking
             ? L"Infinite"
             : (std::to_wstring(settings_.click_amount) + (settings_.click_amount == 1 ? L" click" : L" clicks"));
-        const std::wstring summary = (clicker_on ? L"Active  ·  " : L"Ready  ·  ") +
+        std::wstring summary = (clicker_on ? L"Active  ·  " : L"Ready  ·  ") +
             btnName + L" click every " + ivText + L"  ·  " + countTxt;
+        if (settings_.clicker_lock_location) {
+            if (settings_.clicker_lock_has_point) {
+                summary += L"  ·  Locked (" + std::to_wstring(settings_.clicker_lock_x) + L", " +
+                           std::to_wstring(settings_.clicker_lock_y) + L")";
+            } else {
+                summary += L"  ·  Locked (cursor)";
+            }
+        }
         brush_->SetColor(clicker_on ? th.textPrimary : th.textSecondary);
         rt_->DrawTextW(summary.c_str(), static_cast<UINT32>(summary.size()), fmt_status_,
                        D2D1::RectF(L.cardClickStatus.left + 28.0f, L.cardClickStatus.top,
@@ -837,13 +901,15 @@ void MainWindow::render() {
             rt_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), rad, rad), brush_, infoHov ? 1.35f : 1.1f);
             rt_->DrawTextW(L"i", 1, fmt_info_, L.holdInfoIcon, brush_);
         }
+        draw_toggle(L.holdToggle, anim_hold_enabled_, hover_id_ == HitId::ToggleHoldEnabled, th);
+        const bool holdDis = !settings_.key_hold_enabled;
         const FieldId hFields[4] = { FieldId::HoldHours, FieldId::HoldMins, FieldId::HoldSecs, FieldId::HoldMs };
         const HitId   hHits[4]   = { HitId::HoldHours,   HitId::HoldMins,   HitId::HoldSecs,   HitId::HoldMs };
         for (int i = 0; i < 4; ++i) {
-            brush_->SetColor(th.textMuted);
+            brush_->SetColor(holdDis ? th.btnDisabledText : th.textMuted);
             rt_->DrawTextW(kUnitLabels[i], static_cast<UINT32>(wcslen(kUnitLabels[i])), fmt_mini_, L.holdDurLabels[i], brush_);
             draw_numeric_box(L.holdDurBoxes[i], field_value_text(hFields[i]),
-                             focused_field_ == hFields[i], hover_id_ == hHits[i], false, th);
+                             focused_field_ == hFields[i], hover_id_ == hHits[i], holdDis, th);
         }
 
         // 4. REPEAT OPTIONS
@@ -878,14 +944,36 @@ void MainWindow::render() {
         brush_->SetColor(presser_on ? stopCol : th.accent);
         rt_->DrawTextW(actTxt.c_str(), static_cast<UINT32>(actTxt.size()), fmt_action_, L.actionBtn, brush_);
 
+        // Key Presser status strip
+        draw_card(L.cardPressStatus, nullptr, th);
+        const float pDotCy = (L.cardPressStatus.top + L.cardPressStatus.bottom) * 0.5f;
+        brush_->SetColor(presser_on ? th.activeGreen : th.textMuted);
+        rt_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(L.cardPressStatus.left + 16.0f, pDotCy), 4.0f, 4.0f), brush_);
+        const std::wstring keyName = utf8_to_wide(vk_to_name(settings_.target_key_vk));
+        const std::wstring pIv = utf8_to_wide(format_duration_compact(
+            duration_to_ms(settings_.press_interval) == 0 ? DurationParts{ 0, 0, 0, 1 } : settings_.press_interval));
+        const std::wstring pCount = settings_.infinite_pressing
+            ? L"Infinite"
+            : (std::to_wstring(settings_.press_amount) + (settings_.press_amount == 1 ? L" press" : L" presses"));
+        std::wstring pSummary = (presser_on ? L"Active  ·  " : L"Ready  ·  ") +
+            keyName + L" every " + pIv + L"  ·  " + pCount;
+        if (settings_.key_hold_enabled && duration_to_ms(settings_.hold_duration) > 0) {
+            pSummary += L"  ·  Hold " + utf8_to_wide(format_duration_compact(settings_.hold_duration));
+        }
+        brush_->SetColor(presser_on ? th.textPrimary : th.textSecondary);
+        rt_->DrawTextW(pSummary.c_str(), static_cast<UINT32>(pSummary.size()), fmt_status_,
+                       D2D1::RectF(L.cardPressStatus.left + 28.0f, L.cardPressStatus.top,
+                                   L.cardPressStatus.right - 12.0f, L.cardPressStatus.bottom),
+                       brush_);
+
         // Hold Duration Tooltip (rendered on top)
         draw_hold_tooltip(L.holdInfoIcon, th);
     }
 
     // --- Footer (y = 452..476) ---
     {
-        const float footerTop = 452.0f;
-        const float footerBot = 476.0f;
+        const float footerTop = 512.0f;
+        const float footerBot = 536.0f;
         const float footerMid = (footerTop + footerBot) * 0.5f;
 
         const std::wstring hkHint =
@@ -935,6 +1023,10 @@ void MainWindow::toggle_clicker(bool from_ui) {
         cfg.amount           = settings_.click_amount;
         cfg.infinite         = settings_.infinite_clicking;
         cfg.initial_delay_ms = from_ui ? 60 : 0;
+        cfg.lock_location    = settings_.clicker_lock_location;
+        cfg.lock_has_point   = settings_.clicker_lock_has_point;
+        cfg.lock_x           = settings_.clicker_lock_x;
+        cfg.lock_y           = settings_.clicker_lock_y;
         clicker_.start(cfg, hwnd_, kMsgClickerFinished);
     }
     InvalidateRect(hwnd_, nullptr, FALSE);
@@ -948,7 +1040,7 @@ void MainWindow::toggle_presser(bool from_ui) {
         KeyPresserEngine::Config cfg{};
         cfg.target_vk        = settings_.target_key_vk;
         cfg.interval_ms      = effective_interval_ms(settings_.press_interval);
-        cfg.hold_ms          = duration_to_ms(settings_.hold_duration);
+        cfg.hold_ms          = settings_.key_hold_enabled ? duration_to_ms(settings_.hold_duration) : 0;
         cfg.amount           = settings_.press_amount;
         cfg.infinite         = settings_.infinite_pressing;
         cfg.initial_delay_ms = from_ui ? 60 : 0;
@@ -1066,6 +1158,8 @@ void MainWindow::step_animations() {
     bool busy = false;
     busy |= step(anim_inf_click_, settings_.infinite_clicking ? 1.0f : 0.0f, 0.28f);
     busy |= step(anim_inf_press_, settings_.infinite_pressing ? 1.0f : 0.0f, 0.28f);
+    busy |= step(anim_hold_enabled_, settings_.key_hold_enabled ? 1.0f : 0.0f, 0.28f);
+    busy |= step(anim_lock_, settings_.clicker_lock_location ? 1.0f : 0.0f, 0.28f);
     busy |= step(hold_tip_alpha_, tipWant ? 1.0f : 0.0f, 0.25f);
 
     if (!busy && anim_timer_on_) {
@@ -1092,6 +1186,141 @@ void MainWindow::handle_target_key_capture(WPARAM vk) {
     register_hotkeys(settings_);
     persist_settings();
     InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+
+namespace {
+MainWindow* g_pick_owner = nullptr;
+}
+
+void MainWindow::unhook_pick_hooks() {
+    if (pick_mouse_hook_) {
+        UnhookWindowsHookEx(pick_mouse_hook_);
+        pick_mouse_hook_ = nullptr;
+    }
+    if (pick_keyboard_hook_) {
+        UnhookWindowsHookEx(pick_keyboard_hook_);
+        pick_keyboard_hook_ = nullptr;
+    }
+    if (g_pick_owner == this) g_pick_owner = nullptr;
+    swallow_left_up_ = false;
+    swallow_right_up_ = false;
+    swallow_esc_up_ = false;
+}
+
+void MainWindow::begin_pick_location() {
+    if (picking_location_) {
+        cancel_pick_location();
+        return;
+    }
+    commit_focused_field();
+    picking_location_ = true;
+    hotkeys_suspended_ = true;
+    unregister_hotkeys();
+    swallow_left_up_ = false;
+    swallow_right_up_ = false;
+    swallow_esc_up_ = false;
+    g_pick_owner = this;
+    pick_mouse_hook_ = SetWindowsHookExW(WH_MOUSE_LL, &MainWindow::pick_mouse_hook, GetModuleHandleW(nullptr), 0);
+    pick_keyboard_hook_ = SetWindowsHookExW(WH_KEYBOARD_LL, &MainWindow::pick_keyboard_hook, GetModuleHandleW(nullptr), 0);
+    if (!pick_mouse_hook_) {
+        cancel_pick_location();
+        return;
+    }
+    InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MainWindow::cancel_pick_location() {
+    if (!picking_location_ && !pick_mouse_hook_ && !pick_keyboard_hook_) return;
+    const bool was_picking = picking_location_;
+    picking_location_ = false;
+    if (pick_keyboard_hook_) {
+        UnhookWindowsHookEx(pick_keyboard_hook_);
+        pick_keyboard_hook_ = nullptr;
+    }
+    // Keep the mouse hook until a swallowed button-up arrives.
+    if (!swallow_left_up_ && !swallow_right_up_) {
+        unhook_pick_hooks();
+    }
+    if (was_picking) {
+        hotkeys_suspended_ = false;
+        register_hotkeys(settings_);
+    }
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+void MainWindow::finish_pick_location(bool captured) {
+    if (!captured) {
+        cancel_pick_location();
+        return;
+    }
+    settings_.clicker_lock_x = picked_x_;
+    settings_.clicker_lock_y = picked_y_;
+    settings_.clicker_lock_has_point = true;
+    settings_.clicker_lock_location = true;
+    picking_location_ = false;
+    // Keep the mouse hook until the matching button-up is swallowed.
+    if (pick_keyboard_hook_) {
+        UnhookWindowsHookEx(pick_keyboard_hook_);
+        pick_keyboard_hook_ = nullptr;
+    }
+    hotkeys_suspended_ = false;
+    register_hotkeys(settings_);
+    persist_settings();
+    start_anim_timer();
+    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
+LRESULT CALLBACK MainWindow::pick_mouse_hook(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && g_pick_owner) {
+        const auto* info = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
+        const bool injected = info && (info->flags & LLMHF_INJECTED);
+        MainWindow* self = g_pick_owner;
+        if (!injected && info) {
+            if (wParam == WM_LBUTTONDOWN && self->picking_location_) {
+                self->picked_x_ = info->pt.x;
+                self->picked_y_ = info->pt.y;
+                self->swallow_left_up_ = true;
+                if (self->hwnd_) PostMessageW(self->hwnd_, WM_APP + 110, 0, 0);
+                return 1;
+            }
+            if (wParam == WM_LBUTTONUP && self->swallow_left_up_) {
+                self->swallow_left_up_ = false;
+                if (self->hwnd_) PostMessageW(self->hwnd_, WM_APP + 112, 0, 0);
+                return 1;
+            }
+            if (wParam == WM_RBUTTONDOWN && self->picking_location_) {
+                self->swallow_right_up_ = true;
+                if (self->hwnd_) PostMessageW(self->hwnd_, WM_APP + 111, 0, 0);
+                return 1;
+            }
+            if (wParam == WM_RBUTTONUP && self->swallow_right_up_) {
+                self->swallow_right_up_ = false;
+                if (self->hwnd_) PostMessageW(self->hwnd_, WM_APP + 112, 0, 0);
+                return 1;
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+LRESULT CALLBACK MainWindow::pick_keyboard_hook(int code, WPARAM wParam, LPARAM lParam) {
+    if (code == HC_ACTION && g_pick_owner) {
+        const auto* info = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
+        MainWindow* self = g_pick_owner;
+        if (info && info->vkCode == VK_ESCAPE) {
+            if ((wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN) && self->picking_location_) {
+                self->swallow_esc_up_ = true;
+                if (self->hwnd_) PostMessageW(self->hwnd_, WM_APP + 111, 0, 0);
+                return 1;
+            }
+            if ((wParam == WM_KEYUP || wParam == WM_SYSKEYUP) && self->swallow_esc_up_) {
+                self->swallow_esc_up_ = false;
+                return 1;
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
 LRESULT CALLBACK MainWindow::wnd_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1165,6 +1394,29 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wParam, LPARAM lParam) {
         case kMsgClickerFinished:
         case kMsgPresserFinished:
             InvalidateRect(hwnd_, nullptr, FALSE);
+            return 0;
+
+        case WM_APP + 110:
+            finish_pick_location(true);
+            return 0;
+
+        case WM_APP + 111:
+            cancel_pick_location();
+            return 0;
+
+        case WM_APP + 112:
+            if (!swallow_left_up_ && !swallow_right_up_) {
+                if (pick_mouse_hook_) {
+                    UnhookWindowsHookEx(pick_mouse_hook_);
+                    pick_mouse_hook_ = nullptr;
+                }
+                if (g_pick_owner == this) {
+                    // owner cleared below if no hooks remain
+                }
+                if (!pick_mouse_hook_ && !pick_keyboard_hook_ && g_pick_owner == this) {
+                    g_pick_owner = nullptr;
+                }
+            }
             return 0;
 
         case WM_MOUSEMOVE: {
@@ -1280,6 +1532,7 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wParam, LPARAM lParam) {
                         hold_tip_alpha_ = 0.0f;
                         break;
                     case HitId::TabPresser:
+                        if (picking_location_) cancel_pick_location();
                         active_tab_ = Tab::KeyPresser;
                         break;
                     case HitId::SettingsBtn:
@@ -1310,6 +1563,14 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wParam, LPARAM lParam) {
                         persist_settings();
                         start_anim_timer();
                         break;
+                    case HitId::ToggleLockLocation:
+                        settings_.clicker_lock_location = !settings_.clicker_lock_location;
+                        persist_settings();
+                        start_anim_timer();
+                        break;
+                    case HitId::PickLocationBtn:
+                        begin_pick_location();
+                        break;
                     case HitId::ActionClickerBtn:
                         toggle_clicker(true);
                         break;
@@ -1332,6 +1593,16 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wParam, LPARAM lParam) {
                         break;
                     case HitId::ToggleInfinitePress:
                         settings_.infinite_pressing = !settings_.infinite_pressing;
+                        persist_settings();
+                        start_anim_timer();
+                        break;
+                    case HitId::ToggleHoldEnabled:
+                        settings_.key_hold_enabled = !settings_.key_hold_enabled;
+                        if (!settings_.key_hold_enabled &&
+                            (focused_field_ == FieldId::HoldHours || focused_field_ == FieldId::HoldMins ||
+                             focused_field_ == FieldId::HoldSecs || focused_field_ == FieldId::HoldMs)) {
+                            commit_focused_field();
+                        }
                         persist_settings();
                         start_anim_timer();
                         break;
@@ -1429,6 +1700,8 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wParam, LPARAM lParam) {
             break;
 
         case WM_CLOSE:
+            unhook_pick_hooks();
+            picking_location_ = false;
             commit_focused_field();
             clicker_.stop();
             presser_.stop();
@@ -1438,6 +1711,8 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
 
         case WM_DESTROY:
+            unhook_pick_hooks();
+            picking_location_ = false;
             unregister_hotkeys();
             if (anim_timer_on_) {
                 KillTimer(hwnd_, kAnimTimerId);

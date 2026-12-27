@@ -179,6 +179,66 @@ void test_hotkeys_and_vk_names() {
     CHECK(!parse_hotkey("", hk));
 }
 
+
+void test_lock_click_location_settings() {
+    using namespace pilot;
+
+    const AppSettings def = default_settings();
+    CHECK(!def.clicker_lock_location);
+    CHECK(!def.clicker_lock_has_point);
+    CHECK(def.clicker_lock_x == 0);
+    CHECK(def.clicker_lock_y == 0);
+
+    AppSettings custom = default_settings();
+    custom.clicker_lock_location = true;
+    custom.clicker_lock_has_point = true;
+    custom.clicker_lock_x = -1920;
+    custom.clicker_lock_y = 420;
+    const AppSettings parsed = parse_settings(serialize_settings(custom));
+    CHECK(parsed.clicker_lock_location);
+    CHECK(parsed.clicker_lock_has_point);
+    CHECK(parsed.clicker_lock_x == -1920);
+    CHECK(parsed.clicker_lock_y == 420);
+
+    const AppSettings bad = parse_settings(
+        "clicker_lock_location=true\n"
+        "clicker_lock_has_point=true\n"
+        "clicker_lock_x=not-a-number\n"
+        "clicker_lock_y=420\n");
+    CHECK(bad.clicker_lock_location);
+    CHECK(!bad.clicker_lock_has_point);
+    CHECK(bad.clicker_lock_x == 0);
+    CHECK(bad.clicker_lock_y == 0);
+
+    const AppSettings bad_bool = parse_settings("clicker_lock_location=maybe\n");
+    CHECK(!bad_bool.clicker_lock_location);
+}
+
+
+void test_key_hold_enabled_settings() {
+    using namespace pilot;
+
+    const AppSettings def = default_settings();
+    CHECK(!def.key_hold_enabled);
+
+    AppSettings on = default_settings();
+    on.key_hold_enabled = true;
+    on.hold_duration = DurationParts{ 0, 0, 1, 250 };
+    const AppSettings parsed_on = parse_settings(serialize_settings(on));
+    CHECK(parsed_on.key_hold_enabled);
+    CHECK(parsed_on.hold_duration == (DurationParts{ 0, 0, 1, 250 }));
+
+    AppSettings off = default_settings();
+    off.key_hold_enabled = false;
+    off.hold_duration = DurationParts{ 0, 0, 2, 0 };
+    const AppSettings parsed_off = parse_settings(serialize_settings(off));
+    CHECK(!parsed_off.key_hold_enabled);
+    CHECK(parsed_off.hold_duration == (DurationParts{ 0, 0, 2, 0 }));
+
+    const AppSettings bad = parse_settings("key_hold_enabled=maybe\n");
+    CHECK(!bad.key_hold_enabled);
+}
+
 void test_data_folder_helpers() {
     using namespace pilot;
 
@@ -202,6 +262,8 @@ int main() {
     test_settings_defaults_and_roundtrip();
     test_settings_sanitization_and_conflicts();
     test_hotkeys_and_vk_names();
+    test_lock_click_location_settings();
+    test_key_hold_enabled_settings();
     test_data_folder_helpers();
 
     std::cout << "Pilot unit tests: " << g_passed << " passed, " << g_failed << " failed.\n";

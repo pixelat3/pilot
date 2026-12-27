@@ -20,6 +20,10 @@ public:
         uint32_t    amount           = 100;
         bool        infinite         = false;
         uint32_t    initial_delay_ms = 0;
+        bool        lock_location    = false;
+        bool        lock_has_point   = false;
+        int         lock_x           = 0;
+        int         lock_y           = 0;
     };
 
     ClickerEngine() = default;
