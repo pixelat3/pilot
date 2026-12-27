@@ -1,0 +1,8 @@
+build/
+build-win/
+out/
+*.exe
+*.o
+*.obj
+*.zip
+test_suite
