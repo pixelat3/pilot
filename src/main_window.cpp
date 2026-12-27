@@ -230,8 +230,8 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     L.cardClickEvery = D2D1::RectF(cardL, y, cardR, y + 84.0f); // 88..172
     layout_dur4(y + 42.0f, y + 25.0f, L.clickDurLabels, L.clickDurBoxes);
 
-    y = L.cardClickEvery.bottom + 12.0f; // 184
-    L.cardClickOpts = D2D1::RectF(cardL, y, cardR, y + 158.0f); // 184..342
+    y = L.cardClickEvery.bottom + 22.0f; // 194
+    L.cardClickOpts = D2D1::RectF(cardL, y, cardR, y + 158.0f); // 194..352
     const float row1Y = y + 28.0f;
     const float segBtnW = 72.0f;
     L.mouseBtnLabel = D2D1::RectF(innerL, row1Y, innerR - segBtnW * 2.0f - 14.0f, row1Y + 28.0f);
@@ -252,8 +252,8 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     L.clickInfLabel  = D2D1::RectF(innerL, row3Y, innerR - togW - 10.0f, row3Y + 26.0f);
     L.clickInfToggle = D2D1::RectF(innerR - togW, row3Y + 2.0f, innerR, row3Y + 2.0f + togH);
 
-    y = L.cardClickOpts.bottom + 10.0f; // 352
-    L.cardLock = D2D1::RectF(cardL, y, cardR, y + 52.0f); // 352..404
+    y = L.cardClickOpts.bottom + 24.0f; // 376
+    L.cardLock = D2D1::RectF(cardL, y, cardR, y + 52.0f); // 376..428
     const float lockRow = y + 12.0f;
     const float pickW = 122.0f;
     L.pickLocationBtn = D2D1::RectF(innerR - pickW, lockRow, innerR, lockRow + 28.0f);
@@ -261,8 +261,8 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     L.lockToggle = D2D1::RectF(L.lockCoords.left - 8.0f - togW, lockRow + 3.0f, L.lockCoords.left - 8.0f, lockRow + 3.0f + togH);
     L.lockLabel = D2D1::RectF(innerL, lockRow, L.lockToggle.left - 8.0f, lockRow + 28.0f);
 
-    y = L.cardLock.bottom + 10.0f; // 414
-    L.cardClickStatus = D2D1::RectF(cardL, y, cardR, y + 42.0f); // 414..456
+    y = L.cardLock.bottom + 24.0f; // 452
+    L.cardClickStatus = D2D1::RectF(cardL, y, cardR, y + 42.0f); // 452..494
 
     // --- Tab 2: Key Presser ---
     y = tabY + tabH + 10.0f; // 88
@@ -276,17 +276,18 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     layout_dur4(y + 38.0f, y + 22.0f, L.pressDurLabels, L.pressDurBoxes);
 
     y = L.cardPressEvery.bottom + 10.0f; // 236
-    L.cardHoldDur = D2D1::RectF(cardL, y, cardR, y + 96.0f); // 236..332
-    // Header row: 11 DIPs from the card top to the toggle; title, info icon, and toggle share one center line.
-    const float holdHeaderTop = y + 11.0f;
-    const float holdHeaderBot = holdHeaderTop + 22.0f;
-    const float holdHeaderCy = (holdHeaderTop + holdHeaderBot) * 0.5f;
-    L.holdToggle = D2D1::RectF(innerR - 42.0f, holdHeaderTop, innerR, holdHeaderBot);
-    L.holdInfoIcon = D2D1::RectF(cardL + 114.0f, holdHeaderCy - 7.0f, cardL + 128.0f, holdHeaderCy + 7.0f);
-    layout_dur4(y + 57.0f, y + 41.0f, L.holdDurLabels, L.holdDurBoxes);
+    L.cardHoldDur = D2D1::RectF(cardL, y, cardR, y + 118.0f); // 236..354
+    // Category header stays at the top-left via draw_card. Dedicated Hold Key row sits underneath.
+    const float holdRowTop = y + 28.0f;
+    const float holdRowBot = holdRowTop + 26.0f;
+    const float holdRowCy = (holdRowTop + holdRowBot) * 0.5f;
+    L.holdKeyLabel = D2D1::RectF(innerL, holdRowTop, innerL + 58.0f, holdRowBot);
+    L.holdInfoIcon = D2D1::RectF(innerL + 62.0f, holdRowCy - 7.0f, innerL + 76.0f, holdRowCy + 7.0f);
+    L.holdToggle = D2D1::RectF(innerR - 42.0f, holdRowCy - 11.0f, innerR, holdRowCy + 11.0f);
+    layout_dur4(y + 78.0f, y + 62.0f, L.holdDurLabels, L.holdDurBoxes);
 
-    y = L.cardHoldDur.bottom + 10.0f; // 342
-    L.cardPressOpts = D2D1::RectF(cardL, y, cardR, y + 86.0f); // 342..428
+    y = L.cardHoldDur.bottom + 10.0f; // 364
+    L.cardPressOpts = D2D1::RectF(cardL, y, cardR, y + 86.0f); // 364..450
     const float pRow1 = y + 22.0f;
     L.pressAmtPlus  = D2D1::RectF(innerR - stepW, pRow1, innerR, pRow1 + 26.0f);
     L.pressAmtBox   = D2D1::RectF(L.pressAmtPlus.left - 4.0f - amtBoxW, pRow1, L.pressAmtPlus.left - 4.0f, pRow1 + 26.0f);
@@ -295,13 +296,13 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
 
     const float pRow2 = pRow1 + 26.0f + 8.0f;
 
-    y = L.cardPressOpts.bottom + 8.0f; // 436
-    L.cardPressStatus = D2D1::RectF(cardL, y, cardR, y + 36.0f); // 436..472
+    y = L.cardPressOpts.bottom + 8.0f; // 458
+    L.cardPressStatus = D2D1::RectF(cardL, y, cardR, y + 36.0f); // 458..494
     L.pressInfLabel  = D2D1::RectF(innerL, pRow2, innerR - togW - 10.0f, pRow2 + 24.0f);
     L.pressInfToggle = D2D1::RectF(innerR - togW, pRow2 + 1.0f, innerR, pRow2 + 1.0f + togH);
 
     // Shared Action Button (y = 466..504)
-    L.actionBtn = D2D1::RectF(cardL, 482.0f, cardR, 520.0f);
+    L.actionBtn = D2D1::RectF(cardL, 504.0f, cardR, 542.0f);
 
     return L;
 }
@@ -894,15 +895,10 @@ void MainWindow::render() {
                              focused_field_ == pFields[i], hover_id_ == pHits[i], false, th);
         }
 
-        // 3. HOLD DURATION (+ "i" tooltip icon)
-        draw_card(L.cardHoldDur, nullptr, th);
-        {
-            const float headerCy = (L.holdToggle.top + L.holdToggle.bottom) * 0.5f;
-            brush_->SetColor(th.textMuted);
-            const D2D1_RECT_F titleRc = D2D1::RectF(L.cardHoldDur.left + 12.0f, headerCy - 9.0f,
-                                                   L.cardHoldDur.right - 12.0f, headerCy + 9.0f);
-            rt_->DrawTextW(L"HOLD DURATION", 13, fmt_section_, titleRc, brush_);
-        }
+        // 3. HOLD DURATION category header, then a Hold Key toggle row
+        draw_card(L.cardHoldDur, L"HOLD DURATION", th);
+        brush_->SetColor(th.textPrimary);
+        rt_->DrawTextW(L"Hold Key", 8, fmt_label_, L.holdKeyLabel, brush_);
         {
             const bool infoHov = hover_id_ == HitId::HoldInfoIcon;
             const float cx = (L.holdInfoIcon.left + L.holdInfoIcon.right) * 0.5f;
@@ -997,8 +993,8 @@ void MainWindow::render() {
 
     // --- Footer (y = 452..476) ---
     {
-        const float footerTop = 528.0f;
-        const float footerBot = 552.0f;
+        const float footerTop = 550.0f;
+        const float footerBot = 574.0f;
         const float footerMid = (footerTop + footerBot) * 0.5f;
 
         const std::wstring hkHint =
