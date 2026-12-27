@@ -8,11 +8,13 @@ A lightweight, offline, portable **Auto Clicker** and **Key Presser** for Window
   - Configurable **Click Every** interval (`Hours`, `Mins`, `Secs`, `Ms`).
   - **Left** or **Right** mouse button selection.
   - Configurable **Click Amount** or **Infinite Clicking**.
+  - **Lock Click Location** — turn this on and use **Pick Location**, then click anywhere on screen. Pilot swallows that pick click and keeps clicking that exact spot, including on another monitor, until you stop. Esc or a right-click cancels picking. If the toggle is on but no point was picked, clicking locks to the cursor position when the run starts.
   - High-resolution interruptible timing (`QueryPerformanceCounter` + `timeBeginPeriod(1)`) for instant start/stop.
 - **Key Presser Tab**
   - Click-to-capture **Target Key** (letters, digits, function keys, Space, Enter, arrows, numpad, modifiers, and more).
   - Configurable **Press Every** interval (`Hours`, `Mins`, `Secs`, `Ms`).
   - **Hold Duration** (`Hours`, `Mins`, `Secs`, `Ms`) — holds the key down for the chosen duration before releasing (ideal for hold-to-interact prompts), with guaranteed key release if stopped mid-hold.
+  - **Hold Duration toggle** in the HOLD DURATION card header (default OFF). When it is off, the four hold time boxes are greyed out and cannot be edited, the saved times are kept, and each press is an instant tap. When it is on, the boxes are editable and the key is held for the configured duration. The Key Presser status strip shows `Hold <duration>` only while the toggle is on and the duration is greater than 0.
   - Configurable **Press Amount** or **Infinite Presses**.
   - Runs on an independent worker thread so Auto Clicker and Key Presser can run independently or simultaneously.
 - **Modern Native Direct2D UI**

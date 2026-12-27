@@ -1,10 +1,25 @@
-Pilot v0.1.0 - Auto Clicker & Key Presser for Windows 10/11 (x64)
+Pilot v0.3.0 - Auto Clicker & Key Presser for Windows 10/11 (x64)
 Made by pixelat3
 
 QUICK START
 -----------
 1. Extract this ZIP anywhere.
 2. Double-click Pilot.exe.
+
+LOCK CLICK LOCATION
+-------------------
+On the Auto Clicker tab, turn on Lock Click Location and click Pick Location.
+Then click anywhere on screen. That click is swallowed, and Pilot keeps
+clicking that spot for the whole run. Press Esc or right-click to cancel picking.
+If Lock Click Location is on but no point was picked, clicking locks to the
+cursor position when the run starts.
+
+HOLD DURATION
+-------------
+On the Key Presser tab, the HOLD DURATION card has a toggle (default OFF).
+When it is off, the Hours / Mins / Secs / Ms boxes are greyed out and cannot
+be edited, your saved times stay stored, and each press is an instant tap.
+Turn the toggle on to hold the key for the configured duration.
 
 DEFAULT HOTKEYS
 ---------------

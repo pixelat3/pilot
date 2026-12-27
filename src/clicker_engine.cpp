@@ -33,7 +33,11 @@ int64_t qpc_freq() noexcept {
     return freq;
 }
 
-void send_mouse_click(MouseButton btn) noexcept {
+void send_mouse_click(MouseButton btn, bool lock_location, int lock_x, int lock_y) noexcept {
+    if (lock_location) {
+        SetCursorPos(lock_x, lock_y);
+    }
+
     INPUT inputs[2]{};
     inputs[0].type = INPUT_MOUSE;
     inputs[1].type = INPUT_MOUSE;
@@ -103,9 +107,22 @@ void ClickerEngine::worker(Config cfg, HWND notify_hwnd, UINT finish_msg) {
         }
     }
 
+    int target_x = cfg.lock_x;
+    int target_y = cfg.lock_y;
+    if (cfg.lock_location && !cfg.lock_has_point) {
+        POINT pt{};
+        if (GetCursorPos(&pt)) {
+            target_x = pt.x;
+            target_y = pt.y;
+        }
+    }
+    if (cfg.lock_location) {
+        log_line("Auto Clicker locked to (" + std::to_string(target_x) + ", " + std::to_string(target_y) + ")");
+    }
+
     uint32_t completed = 0;
     while (!stop_requested_.load(std::memory_order_acquire)) {
-        send_mouse_click(cfg.button);
+        send_mouse_click(cfg.button, cfg.lock_location, target_x, target_y);
         ++completed;
 
         if (!cfg.infinite && completed >= cfg.amount) {

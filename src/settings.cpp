@@ -42,6 +42,23 @@ bool parse_u32(const std::string& v, uint32_t& out) {
     return true;
 }
 
+bool parse_i32(const std::string& v, int& out) {
+    const std::string t = trim(v);
+    if (t.empty()) return false;
+    size_t i = 0;
+    if (t[0] == '-' || t[0] == '+') i = 1;
+    if (i >= t.size()) return false;
+    for (; i < t.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(t[i]))) return false;
+    }
+    char* end = nullptr;
+    const long long val = std::strtoll(t.c_str(), &end, 10);
+    if (!end || *end != '\0') return false;
+    if (val < -2147483647LL - 1LL || val > 2147483647LL) return false;
+    out = static_cast<int>(val);
+    return true;
+}
+
 bool parse_vk_hex_or_dec(const std::string& v, uint32_t& out) {
     const std::string t = trim(v);
     if (t.empty()) return false;
@@ -292,6 +309,10 @@ std::string serialize_settings(const AppSettings& raw) {
        << "mouse_button=" << (s.mouse_button == MouseButton::Right ? "right" : "left") << "\n"
        << "click_amount=" << s.click_amount << "\n"
        << "infinite_clicking=" << (s.infinite_clicking ? "true" : "false") << "\n"
+       << "clicker_lock_location=" << (s.clicker_lock_location ? "true" : "false") << "\n"
+       << "clicker_lock_has_point=" << (s.clicker_lock_has_point ? "true" : "false") << "\n"
+       << "clicker_lock_x=" << s.clicker_lock_x << "\n"
+       << "clicker_lock_y=" << s.clicker_lock_y << "\n"
        << "\n"
        << "[KeyPresser]\n"
        << "target_key_vk=" << s.target_key_vk << "\n"
@@ -303,6 +324,7 @@ std::string serialize_settings(const AppSettings& raw) {
        << "hold_mins=" << s.hold_duration.mins << "\n"
        << "hold_secs=" << s.hold_duration.secs << "\n"
        << "hold_ms=" << s.hold_duration.ms << "\n"
+       << "key_hold_enabled=" << (s.key_hold_enabled ? "true" : "false") << "\n"
        << "press_amount=" << s.press_amount << "\n"
        << "infinite_pressing=" << (s.infinite_pressing ? "true" : "false") << "\n"
        << "\n"
@@ -320,6 +342,7 @@ std::string serialize_settings(const AppSettings& raw) {
 
 AppSettings parse_settings(const std::string& ini_text) {
     AppSettings s = default_settings();
+    bool invalid_lock_coord = false;
     std::istringstream is(ini_text);
     std::string line;
     while (std::getline(is, line)) {
@@ -342,6 +365,17 @@ AppSettings parse_settings(const std::string& ini_text) {
         }
         else if (key == "click_amount" && parse_u32(val, u)) s.click_amount = u;
         else if (key == "infinite_clicking") s.infinite_clicking = parse_bool(val, s.infinite_clicking);
+        else if (key == "clicker_lock_location") s.clicker_lock_location = parse_bool(val, s.clicker_lock_location);
+        else if (key == "clicker_lock_has_point") s.clicker_lock_has_point = parse_bool(val, s.clicker_lock_has_point);
+        else if (key == "clicker_lock_x" || key == "clicker_lock_y") {
+            int coord = 0;
+            if (parse_i32(val, coord)) {
+                if (key == "clicker_lock_x") s.clicker_lock_x = coord;
+                else s.clicker_lock_y = coord;
+            } else {
+                invalid_lock_coord = true;
+            }
+        }
 
         else if (key == "target_key_vk" && parse_vk_hex_or_dec(val, u)) s.target_key_vk = u;
         else if (key == "press_hours" && parse_u32(val, u)) s.press_interval.hours = u;
@@ -352,6 +386,7 @@ AppSettings parse_settings(const std::string& ini_text) {
         else if (key == "hold_mins" && parse_u32(val, u)) s.hold_duration.mins = u;
         else if (key == "hold_secs" && parse_u32(val, u)) s.hold_duration.secs = u;
         else if (key == "hold_ms" && parse_u32(val, u)) s.hold_duration.ms = u;
+        else if (key == "key_hold_enabled") s.key_hold_enabled = parse_bool(val, s.key_hold_enabled);
         else if (key == "press_amount" && parse_u32(val, u)) s.press_amount = u;
         else if (key == "infinite_pressing") s.infinite_pressing = parse_bool(val, s.infinite_pressing);
 
@@ -364,6 +399,11 @@ AppSettings parse_settings(const std::string& ini_text) {
         else if (key == "dark_theme") s.dark_theme = parse_bool(val, s.dark_theme);
     }
 
+    if (invalid_lock_coord) {
+        s.clicker_lock_has_point = false;
+        s.clicker_lock_x = 0;
+        s.clicker_lock_y = 0;
+    }
     sanitize_settings(s);
     return s;
 }

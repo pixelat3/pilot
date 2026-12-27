@@ -40,11 +40,16 @@ struct AppSettings {
     MouseButton   mouse_button      = MouseButton::Left;
     uint32_t      click_amount      = 100;
     bool          infinite_clicking = false;
+    bool          clicker_lock_location = false;
+    bool          clicker_lock_has_point = false;
+    int           clicker_lock_x = 0;
+    int           clicker_lock_y = 0;
 
     // Key Presser
     uint32_t      target_key_vk     = 'E';
     DurationParts press_interval{ 0, 0, 0, 500 };
     DurationParts hold_duration{ 0, 0, 0, 0 };
+    bool          key_hold_enabled  = false;
     uint32_t      press_amount      = 10;
     bool          infinite_pressing = false;
 
