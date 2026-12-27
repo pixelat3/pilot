@@ -29,7 +29,7 @@ public:
 
 private:
     static constexpr float kLogicalW = 456.0f;
-    static constexpr float kLogicalH = 544.0f;
+    static constexpr float kLogicalH = 560.0f;
 
     static constexpr int      kHotkeyClickerId = 1;
     static constexpr int      kHotkeyPresserId = 2;

@@ -276,13 +276,17 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
     layout_dur4(y + 38.0f, y + 22.0f, L.pressDurLabels, L.pressDurBoxes);
 
     y = L.cardPressEvery.bottom + 10.0f; // 236
-    L.cardHoldDur = D2D1::RectF(cardL, y, cardR, y + 80.0f); // 236..316
-    L.holdInfoIcon = D2D1::RectF(cardL + 114.0f, y + 5.0f, cardL + 128.0f, y + 19.0f);
-    L.holdToggle = D2D1::RectF(innerR - 42.0f, y + 2.0f, innerR, y + 24.0f);
-    layout_dur4(y + 44.0f, y + 28.0f, L.holdDurLabels, L.holdDurBoxes);
+    L.cardHoldDur = D2D1::RectF(cardL, y, cardR, y + 96.0f); // 236..332
+    // Header row: 11 DIPs from the card top to the toggle; title, info icon, and toggle share one center line.
+    const float holdHeaderTop = y + 11.0f;
+    const float holdHeaderBot = holdHeaderTop + 22.0f;
+    const float holdHeaderCy = (holdHeaderTop + holdHeaderBot) * 0.5f;
+    L.holdToggle = D2D1::RectF(innerR - 42.0f, holdHeaderTop, innerR, holdHeaderBot);
+    L.holdInfoIcon = D2D1::RectF(cardL + 114.0f, holdHeaderCy - 7.0f, cardL + 128.0f, holdHeaderCy + 7.0f);
+    layout_dur4(y + 57.0f, y + 41.0f, L.holdDurLabels, L.holdDurBoxes);
 
-    y = L.cardHoldDur.bottom + 10.0f; // 326
-    L.cardPressOpts = D2D1::RectF(cardL, y, cardR, y + 86.0f); // 326..412
+    y = L.cardHoldDur.bottom + 10.0f; // 342
+    L.cardPressOpts = D2D1::RectF(cardL, y, cardR, y + 86.0f); // 342..428
     const float pRow1 = y + 22.0f;
     L.pressAmtPlus  = D2D1::RectF(innerR - stepW, pRow1, innerR, pRow1 + 26.0f);
     L.pressAmtBox   = D2D1::RectF(L.pressAmtPlus.left - 4.0f - amtBoxW, pRow1, L.pressAmtPlus.left - 4.0f, pRow1 + 26.0f);
@@ -291,13 +295,13 @@ MainWindow::Layout MainWindow::compute_layout() const noexcept {
 
     const float pRow2 = pRow1 + 26.0f + 8.0f;
 
-    y = L.cardPressOpts.bottom + 8.0f; // 420
-    L.cardPressStatus = D2D1::RectF(cardL, y, cardR, y + 36.0f); // 420..456
+    y = L.cardPressOpts.bottom + 8.0f; // 436
+    L.cardPressStatus = D2D1::RectF(cardL, y, cardR, y + 36.0f); // 436..472
     L.pressInfLabel  = D2D1::RectF(innerL, pRow2, innerR - togW - 10.0f, pRow2 + 24.0f);
     L.pressInfToggle = D2D1::RectF(innerR - togW, pRow2 + 1.0f, innerR, pRow2 + 1.0f + togH);
 
     // Shared Action Button (y = 466..504)
-    L.actionBtn = D2D1::RectF(cardL, 466.0f, cardR, 504.0f);
+    L.actionBtn = D2D1::RectF(cardL, 482.0f, cardR, 520.0f);
 
     return L;
 }
@@ -891,7 +895,14 @@ void MainWindow::render() {
         }
 
         // 3. HOLD DURATION (+ "i" tooltip icon)
-        draw_card(L.cardHoldDur, L"HOLD DURATION", th);
+        draw_card(L.cardHoldDur, nullptr, th);
+        {
+            const float headerCy = (L.holdToggle.top + L.holdToggle.bottom) * 0.5f;
+            brush_->SetColor(th.textMuted);
+            const D2D1_RECT_F titleRc = D2D1::RectF(L.cardHoldDur.left + 12.0f, headerCy - 9.0f,
+                                                   L.cardHoldDur.right - 12.0f, headerCy + 9.0f);
+            rt_->DrawTextW(L"HOLD DURATION", 13, fmt_section_, titleRc, brush_);
+        }
         {
             const bool infoHov = hover_id_ == HitId::HoldInfoIcon;
             const float cx = (L.holdInfoIcon.left + L.holdInfoIcon.right) * 0.5f;
@@ -961,10 +972,24 @@ void MainWindow::render() {
             pSummary += L"  ·  Hold " + utf8_to_wide(format_duration_compact(settings_.hold_duration));
         }
         brush_->SetColor(presser_on ? th.textPrimary : th.textSecondary);
-        rt_->DrawTextW(pSummary.c_str(), static_cast<UINT32>(pSummary.size()), fmt_status_,
-                       D2D1::RectF(L.cardPressStatus.left + 28.0f, L.cardPressStatus.top,
-                                   L.cardPressStatus.right - 12.0f, L.cardPressStatus.bottom),
-                       brush_);
+        const D2D1_RECT_F statusRc = D2D1::RectF(L.cardPressStatus.left + 28.0f, L.cardPressStatus.top,
+                                                 L.cardPressStatus.right - 12.0f, L.cardPressStatus.bottom);
+        IDWriteTextLayout* statusLayout = nullptr;
+        if (dwrite_factory_ && fmt_status_ &&
+            SUCCEEDED(dwrite_factory_->CreateTextLayout(
+                pSummary.c_str(), static_cast<UINT32>(pSummary.size()), fmt_status_,
+                statusRc.right - statusRc.left, statusRc.bottom - statusRc.top, &statusLayout))) {
+            const std::wstring prefix = presser_on ? L"Active  ·  " : L"Ready  ·  ";
+            const DWRITE_TEXT_RANGE keyRange{
+                static_cast<UINT32>(prefix.size()),
+                static_cast<UINT32>(keyName.size())
+            };
+            statusLayout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, keyRange);
+            rt_->DrawTextLayout(D2D1::Point2F(statusRc.left, statusRc.top), statusLayout, brush_);
+            statusLayout->Release();
+        } else {
+            rt_->DrawTextW(pSummary.c_str(), static_cast<UINT32>(pSummary.size()), fmt_status_, statusRc, brush_);
+        }
 
         // Hold Duration Tooltip (rendered on top)
         draw_hold_tooltip(L.holdInfoIcon, th);
@@ -972,8 +997,8 @@ void MainWindow::render() {
 
     // --- Footer (y = 452..476) ---
     {
-        const float footerTop = 512.0f;
-        const float footerBot = 536.0f;
+        const float footerTop = 528.0f;
+        const float footerBot = 552.0f;
         const float footerMid = (footerTop + footerBot) * 0.5f;
 
         const std::wstring hkHint =

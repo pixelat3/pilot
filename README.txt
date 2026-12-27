@@ -1,4 +1,4 @@
-Pilot v0.3.0 - Auto Clicker & Key Presser for Windows 10/11 (x64)
+Pilot v0.3.1 - Auto Clicker & Key Presser for Windows 10/11 (x64)
 Made by pixelat3
 
 QUICK START

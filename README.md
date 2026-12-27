@@ -1,5 +1,7 @@
 # Pilot
 
+Version 0.3.1
+
 A lightweight, offline, portable **Auto Clicker** and **Key Presser** for Windows 10/11 (x64) with a native Direct2D interface and key hold-duration support.
 
 ## Features
